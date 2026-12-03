@@ -272,7 +272,6 @@ const App = {
         hideIcon.classList.add("hidden");
         toggle.setAttribute("aria-label", "Lihat kata sandi");
       }
-      document.getElementById("btn-delete-managed-user").classList.add("hidden");
       this.setManagedUserFeedback("", "form");
     });
 
@@ -943,10 +942,6 @@ const App = {
 
     document.getElementById("btn-cancel-managed-user").addEventListener("click", () => {
       this.cancelUserForm();
-    });
-    document.getElementById("btn-delete-managed-user").addEventListener("click", async () => {
-      const userId = document.getElementById("managed-uid").value.trim();
-      if (userId) await this.removeUser(userId);
     });
   },
 
@@ -3820,11 +3815,6 @@ const App = {
             <button type="button" class="btn-icon-square btn-icon-edit" aria-label="Edit akun ${this.escapeHTML(u.name || u.email)}" onclick="App.prefillUserForm('${this.escapeHTML(u.id)}')">
               <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             </button>
-            ${u.id !== (this.currentUser.uid || this.currentUser.id) ? `
-              <button type="button" class="btn-icon-square btn-icon-delete" aria-label="Hapus akun ${this.escapeHTML(u.name || u.email)}" onclick="App.removeUser('${this.escapeHTML(u.id)}')">
-                <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
-              </button>
-            ` : ""}
           </div>
           ${isExpanded ? `
             <div class="managed-user-expanded-details">
@@ -3924,7 +3914,7 @@ const App = {
     element.setAttribute("role", tone === "error" ? "alert" : "status");
   },
 
-  setManagedUserFormMode(isEditing, target = null) {
+  setManagedUserFormMode(isEditing) {
     document.getElementById("managed-form-summary").textContent =
       isEditing ? "Edit akun pengguna" : "Tambah akun pengguna";
     document.getElementById("managed-form-title").textContent =
@@ -3938,14 +3928,6 @@ const App = {
     document.getElementById("managed-password-hint").textContent = isEditing
       ? "(opsional; perubahan memerlukan layanan Admin)"
       : "(wajib untuk akun baru)";
-    if (target) {
-      document.getElementById("btn-delete-managed-user").classList.toggle(
-        "hidden",
-        target.id === (this.currentUser.uid || this.currentUser.id)
-      );
-    } else if (!isEditing) {
-      document.getElementById("btn-delete-managed-user").classList.add("hidden");
-    }
   },
 
   cancelUserForm() {
@@ -3997,7 +3979,7 @@ const App = {
       document.getElementById("managed-unit").value = target.unit || "";
       document.getElementById("managed-role").value = target.role || "user";
       document.getElementById("managed-password").value = "";
-      this.setManagedUserFormMode(true, target);
+      this.setManagedUserFormMode(true);
       this.setManagedUserFeedback("", "form");
       this.placeUserFormAboveList();
       const panel = document.getElementById("user-form-panel");
@@ -4005,24 +3987,6 @@ const App = {
       panel.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (error) {
       alert(`Data akun gagal dimuat: ${error.message}`);
-    }
-  },
-
-  async removeUser(id) {
-    if (!this.currentUser || this.currentUser.role !== "admin" || id === (this.currentUser.uid || this.currentUser.id)) {
-      return;
-    }
-    if (!confirm("Hapus akun pengguna ini?")) return;
-    try {
-      await AuthService.deleteUserAccount(id);
-      if (document.getElementById("managed-uid").value === id) {
-        document.getElementById("user-crud-form").reset();
-        document.getElementById("managed-uid").value = "";
-        document.getElementById("user-form-panel").open = false;
-      }
-      await this.renderManagedUsers();
-    } catch (error) {
-      alert(`Akun gagal dihapus: ${error.message}`);
     }
   },
 

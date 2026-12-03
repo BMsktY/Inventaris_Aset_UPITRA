@@ -413,23 +413,6 @@ const AuthService = {
     }
   },
 
-  async deleteUserViaClientSdk(userId) {
-    const db = FirebaseService.db;
-    const user = FirebaseService.auth && FirebaseService.auth.currentUser;
-    if (!user || !db) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
-    if (!userId || userId === user.uid) {
-      throw new Error("Akun yang sedang digunakan tidak dapat dihapus.");
-    }
-    const targetRef = db.collection("users").doc(userId);
-    const snapshot = await targetRef.get();
-    if (!snapshot.exists) {
-      throw new Error("Profil akun tidak ditemukan.");
-    }
-    throw new Error(
-      "Akun tidak dapat dihapus penuh karena layanan Firebase Admin belum tersedia. Profil Firestore tidak dihapus agar akun Authentication tidak tertinggal tanpa profil."
-    );
-  },
-
   async upsertUserAccount(payload) {
     this.requireAdminSession();
     const id = payload.id ? String(payload.id).trim() : "";
@@ -499,33 +482,4 @@ const AuthService = {
     this.saveUsers(users);
   },
 
-  async deleteUserAccount(userId) {
-    this.requireAdminSession();
-    if (this.firebaseEnabled) {
-      if (window.cordova) {
-        try {
-          await this.callAdminFunction("adminDeleteUser", { uid: userId });
-          return;
-        } catch (error) {
-          if (error.code && String(error.code).startsWith("functions/")) {
-            await this.deleteUserViaClientSdk(userId);
-            return;
-          }
-          throw error;
-        }
-      }
-      try {
-        await this.requestAdminApi(`/api/admin/users/${encodeURIComponent(userId)}`, "DELETE");
-      } catch (error) {
-        if (error.code === "admin/credentials-missing" || error.code === "server/not-found" || error.statusCode === 404) {
-          await this.deleteUserViaClientSdk(userId);
-          return;
-        }
-        throw error;
-      }
-      return;
-    }
-    if (userId === "admin") throw new Error("Akun admin utama tidak dapat dihapus.");
-    this.saveUsers(this.getUsers().filter((user) => user.id !== userId));
-  }
 };
