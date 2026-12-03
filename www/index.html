@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: gap: https://ssl.gstatic.com https://*.googleapis.com https://*.firebaseio.com 'unsafe-eval' 'unsafe-inline'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.cloudfunctions.net; style-src 'self' 'unsafe-inline'; media-src *; img-src 'self' data: content: https:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: gap: https://ssl.gstatic.com https://*.googleapis.com https://*.firebaseio.com 'unsafe-eval' 'unsafe-inline'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.cloudfunctions.net https://*.run.app https://firebasestorage.googleapis.com https://*.firebasestorage.app; style-src 'self' 'unsafe-inline'; media-src *; img-src 'self' data: content: https:;" />
   <meta name="theme-color" content="#087DBB" />
   <title>Sistem Inventaris Sarpras - UPITRA</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/png" href="img/logo-upitra.png" />
+  <link rel="stylesheet" href="css/style.css?v=20261203-label-pdf" />
 </head>
-<body>
+<body class="login-active">
   <div id="login-storage-status" class="login-storage-status hidden" role="status" aria-live="polite"></div>
 
   <!-- LAYAR 01: LOGIN -->
@@ -62,31 +63,6 @@
       Butuh akun? Hubungi admin Sarpras.
     </div>
 
-    <details class="demo-accounts">
-      <summary>Akun demo & informasi akses</summary>
-      <div class="demo-accounts-body">
-        <div class="demo-account-item">
-          <div>
-            <strong>Admin:</strong> <code>admin@upitra.ac.id</code> / <code>admin123</code>
-          </div>
-          <button type="button" class="btn-demo-fill" onclick="document.getElementById('login-email').value='admin@upitra.ac.id'; document.getElementById('login-password').value='admin123';">Gunakan</button>
-        </div>
-        <div class="demo-account-item" style="margin-top:6px;">
-          <div>
-            <strong>Pengguna (Bima):</strong> <code>bima@upt.ac.id</code> / <code>bima123</code>
-          </div>
-          <button type="button" class="btn-demo-fill" onclick="document.getElementById('login-email').value='bima@upt.ac.id'; document.getElementById('login-password').value='bima123';">Gunakan</button>
-        </div>
-        <div class="demo-account-item" style="margin-top:6px;">
-          <div>
-            <strong>Pengguna (Staff):</strong> <code>staff@upitra.ac.id</code> / <code>staff123</code>
-          </div>
-          <button type="button" class="btn-demo-fill" onclick="document.getElementById('login-email').value='staff@upitra.ac.id'; document.getElementById('login-password').value='staff123';">Gunakan</button>
-        </div>
-        <p class="demo-note">Akun demo hanya berfungsi saat Firebase belum dikonfigurasi. Klik "Gunakan" untuk mengisi form.</p>
-      </div>
-    </details>
-
     <div class="login-campus-footer">
       Universitas Pignatelli Triputra
     </div>
@@ -110,7 +86,7 @@
 
       <div class="topbar-actions">
         <span id="header-admin-badge" class="header-role-badge admin-only hidden">Admin</span>
-        <button id="btn-notif" class="icon-btn notif-btn" title="Notifikasi Pesan" aria-label="Notifikasi pesan">
+        <button type="button" id="btn-notif" class="icon-btn notif-btn" title="Notifikasi Pesan" aria-label="Notifikasi pesan">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.73 21a2 2 0 0 1-3.46 0" />
@@ -174,7 +150,7 @@
 
         <div id="fnf-breadcrumb" class="fnf-breadcrumb"></div>
         <div id="fnf-content" class="fnf-content"></div>
-        <p class="dashboard-footnote">Data contoh untuk rancangan antarmuka</p>
+        <p class="dashboard-footnote">Sistem Inventaris Sarpras · Universitas Pignatelli Triputra</p>
       </section>
 
       <!-- TAB KHUSUS ADMIN: DATA INVENTARIS (09 · Kelola inventaris) -->
@@ -229,15 +205,11 @@
           </form>
           <div id="room-admin-list" class="room-admin-list"></div>
         </div>
-        <div class="inventory-summary">
+        <div class="inventory-summary inventory-status-summary">
           <div><strong id="inventory-total">1.248</strong><span>Total aset</span></div>
-          <div><strong id="inventory-maintenance">42</strong><span>Dalam maintenance</span></div>
-        </div>
-        <div class="inventory-actions">
-          <button type="button" class="btn btn-card-action" id="btn-inventory-print-label" onclick="App.openBatchPrintLabel()">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-            <span>Cetak label</span>
-          </button>
+          <div><strong id="inventory-good">0</strong><span>Kondisi baik</span></div>
+          <div><strong id="inventory-maintenance">0</strong><span>Maintenance / rusak</span></div>
+          <div><strong id="inventory-lost">0</strong><span>Barang hilang</span></div>
         </div>
         <div class="search-bar search-bar-inventory">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4.2 4.2"/></svg>
@@ -268,10 +240,6 @@
           <button type="button" id="btn-clear-search" aria-label="Hapus pencarian">×</button>
         </div>
         <div class="search-filters">
-          <div class="search-filters-chips">
-            <span class="chip-filter-pill" id="search-building-badge">Gedung 6</span>
-            <span class="chip-filter-pill chip-pill-white">Semua status</span>
-          </div>
           <div class="search-room-select-wrap">
             <label class="sr-only" for="search-room-filter">Filter ruangan</label>
             <select id="search-room-filter">
@@ -292,13 +260,6 @@
         </div>
         <div class="section-heading"><h2>Hasil pencarian</h2><span id="search-count"></span></div>
         <div id="search-results"></div>
-        <div class="search-history">
-          <div class="section-heading"><h2>Pencarian terakhir</h2><button id="btn-clear-history" type="button">Hapus</button></div>
-          <div id="search-history-list"></div>
-          <div class="search-hint-banner">
-            Cari dengan nama barang, ID, atau lokasi.
-          </div>
-        </div>
       </section>
 
       <!-- TAB 3: SCAN BARCODE (06 · Scan barcode) -->
@@ -328,15 +289,13 @@
                 <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
                 <circle cx="12" cy="13" r="4"/>
               </svg>
-              <span>Kamera pemindai siap</span>
-              <small>Klik "Buka kamera" untuk memindai langsung</small>
             </div>
 
             <button type="button" id="btn-flash-toggle" class="scan-flash-btn hidden" aria-label="Lampu flash tidak didukung" title="Lampu flash belum tersedia" disabled aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             </button>
           </div>
-          <p id="scan-camera-status" class="topbar-sub" style="text-align:center; margin-top:6px;" aria-live="polite"></p>
+          <p id="scan-camera-status" class="topbar-sub" style="text-align:center; margin-top:6px;" role="status" aria-live="polite"></p>
         </div>
 
         <div class="card scan-input-card">
@@ -366,8 +325,11 @@
           </div>
           <div class="inventory-filter" style="margin-bottom: 12px;">
             <button class="chip active" id="filter-rep-all" type="button" onclick="App.filterAdminReports('all')">Semua</button>
-            <button class="chip" id="filter-rep-pending" type="button" onclick="App.filterAdminReports('pending')">Perlu Ditangani</button>
-            <button class="chip" id="filter-rep-handled" type="button" onclick="App.filterAdminReports('handled')">Ditangani</button>
+            <button class="chip" id="filter-rep-new" type="button" onclick="App.filterAdminReports('new')">New</button>
+            <button class="chip" id="filter-rep-on_process" type="button" onclick="App.filterAdminReports('on_process')">On Process</button>
+            <button class="chip" id="filter-rep-pending" type="button" onclick="App.filterAdminReports('pending')">Pending</button>
+            <button class="chip" id="filter-rep-done" type="button" onclick="App.filterAdminReports('done')">Done</button>
+            <button class="chip" id="filter-rep-cancelled" type="button" onclick="App.filterAdminReports('cancelled')">Cancelled</button>
           </div>
           <div id="admin-reports-list" class="admin-reports-list"></div>
         </div>
@@ -375,7 +337,7 @@
         <div id="user-reports-view" class="user-only hidden">
           <div class="page-intro">
             <h1>Laporan saya</h1>
-            <p>Pilih aset yang sudah teridentifikasi untuk memulai laporan dan percakapan.</p>
+            <p>Pantau laporan barang dan percakapan penanganannya.</p>
           </div>
           <div id="user-reports-list" class="admin-reports-list"></div>
         </div>
@@ -386,6 +348,19 @@
             <button type="button" class="btn btn-secondary btn-sm" onclick="App.backToAdminReportList()" style="display:inline-flex; align-items:center; gap:6px;">
               ← Kembali ke Daftar Laporan
             </button>
+          </div>
+          <div id="admin-report-status-panel" class="report-status-panel admin-only hidden">
+            <div class="report-status-copy">
+              <strong>Status laporan</strong>
+            </div>
+            <label class="sr-only" for="admin-report-status-select">Ubah status laporan</label>
+            <select id="admin-report-status-select" class="report-status-select" onchange="App.changeReportStatus(this.value)">
+              <option value="new">New</option>
+              <option value="on_process">On Process</option>
+              <option value="pending">Pending</option>
+              <option value="done">Done</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
           </div>
           <div id="user-chat-back-bar" class="hidden" style="margin-bottom: 10px;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="App.backToUserReports()" style="display:inline-flex; align-items:center; gap:6px;">
@@ -471,7 +446,7 @@
       <!-- TAB 5: PROFIL PENGGUNA & KELOLA AKUN (08 · Profil pengguna, 12 · Kelola akun) -->
       <section id="tab-profile" class="tab-view hidden">
         <!-- Tampilan untuk Pengguna Biasa -->
-        <div id="profile-card" class="card user-only"></div>
+        <div id="profile-card" class="user-only profile-view"></div>
 
         <!-- Tampilan untuk Admin: Kelola akun pengguna -->
         <div id="admin-user-management" class="admin-only hidden">
@@ -503,22 +478,29 @@
           </div>
           <div id="managed-users-list"></div>
 
+          <div id="managed-users-feedback" class="user-form-feedback hidden" role="status" aria-live="polite"></div>
           <details id="user-form-panel" class="user-form-panel">
-            <summary>Tambah atau ubah akun</summary>
+            <summary id="managed-form-summary">Tambah akun pengguna</summary>
             <form id="user-crud-form">
               <input type="hidden" id="managed-uid" />
+              <div class="user-form-heading">
+                <h3 id="managed-form-title">Tambah akun pengguna</h3>
+                <p id="managed-form-description">Buat akses masuk baru untuk pengguna aplikasi.</p>
+              </div>
+              <p id="managed-form-status" class="user-form-feedback hidden" role="status" aria-live="polite"></p>
               <div class="form-group">
-                <label for="managed-name">Nama Lengkap</label>
-                <input type="text" id="managed-name" required />
+                <label for="managed-name">Nama lengkap</label>
+                <input type="text" id="managed-name" placeholder="Masukkan nama lengkap" autocomplete="name" required />
               </div>
               <div class="form-group">
                 <label for="managed-email">Email</label>
-                <input type="email" id="managed-email" required />
+                <input type="email" id="managed-email" placeholder="nama@contoh.ac.id" autocomplete="email" required />
+                <small id="managed-email-hint" class="user-form-hint">Gunakan email yang terdaftar pada Firebase Authentication. Perubahan email memerlukan layanan Admin.</small>
               </div>
               <div class="form-group">
                 <label for="managed-password">Kata Sandi <span id="managed-password-hint">(wajib untuk akun baru)</span></label>
                 <div class="password-field-wrapper">
-                  <input type="password" id="managed-password" minlength="6" autocomplete="new-password" required />
+                  <input type="password" id="managed-password" minlength="6" placeholder="Minimal 6 karakter" autocomplete="new-password" required />
                   <button type="button" class="password-toggle-btn" data-password-toggle="managed-password" aria-label="Lihat kata sandi">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
@@ -532,8 +514,8 @@
                 </div>
               </div>
               <div class="form-group">
-                <label for="managed-unit">Unit / Fakultas / Biro</label>
-                <input type="text" id="managed-unit" placeholder="Contoh: FEB / Sarana dan Prasarana" required />
+                <label for="managed-unit">Unit / fakultas / biro</label>
+                <input type="text" id="managed-unit" placeholder="Contoh: FEB atau Sarana dan Prasarana" required />
               </div>
               <div class="form-group">
                 <label for="managed-role">Peran</label>
@@ -542,9 +524,11 @@
                   <option value="admin">Admin</option>
                 </select>
               </div>
-              <button type="submit" class="btn btn-primary">Simpan Akun Pengguna</button>
+              <div class="user-form-actions">
+                <button type="submit" id="btn-save-managed-user" class="btn btn-primary">Buat akun</button>
+                <button type="button" id="btn-cancel-managed-user" class="btn btn-secondary">Batal</button>
+              </div>
               <button type="button" id="btn-delete-managed-user" class="btn btn-danger hidden">Hapus akun ini</button>
-              <button type="button" id="btn-user-new" class="btn btn-secondary">Tambah Akun Baru</button>
             </form>
           </details>
           <p class="admin-footnote">Akun dibuat dan dikelola oleh admin.</p>
@@ -563,60 +547,66 @@
           <form id="asset-form">
             <input type="hidden" id="asset-doc-id" />
             
-            <div class="form-group">
-              <label for="f-nama">Nama barang *</label>
-              <input type="text" id="f-nama" placeholder="Proyektor" required />
-            </div>
-
-            <div class="form-group">
-              <label for="f-kat">Kategori akun keuangan (KAT) *</label>
-              <select id="f-kat-select" onchange="document.getElementById('f-kat').value = this.value">
-                <option value="61 - Fixed Assets Installation (DC)">61 - Fixed Assets Installation (DC)</option>
-                <option value="62 - Furniture & Fixtures">62 - Furniture & Fixtures</option>
-                <option value="63 - Electronic Equipment">63 - Electronic Equipment</option>
-                <option value="64 - Computer Equipment">64 - Computer Equipment</option>
-                <option value="65 - Office Equipment">65 - Office Equipment</option>
-              </select>
-              <input type="hidden" id="f-kat" value="61 - Fixed Assets Installation (DC)" />
+            <div class="form-row-2col asset-code-pair">
+              <div class="form-group">
+                <label for="f-nama">Nama barang *</label>
+                <input type="text" id="f-nama" placeholder="Proyektor" required />
+              </div>
+              <div class="form-group">
+                <label for="f-kbr">Kode nama barang (KBR) *</label>
+                <input type="text" id="f-kbr" placeholder="PRYT" maxlength="12" pattern="[A-Za-z0-9]+" title="Gunakan huruf dan angka tanpa spasi atau titik." autocomplete="off" required />
+              </div>
             </div>
 
             <div class="form-row-2col">
               <div class="form-group">
-                <label for="f-biro">Biro pemilik *</label>
-                <select id="f-biro-select" onchange="document.getElementById('f-biro').value = this.value">
-                  <option value="213 - Sarpras">213 - Sarpras</option>
-                  <option value="214 - Akademik">214 - Akademik</option>
-                  <option value="215 - IT & Jaringan">215 - IT & Jaringan</option>
+                <label for="f-kat-select">Kategori akun keuangan (KAT) *</label>
+                <select id="f-kat-select" required>
+                  <option value="">Pilih kategori KAT</option>
                 </select>
-                <input type="hidden" id="f-biro" value="213 - Sarpras" />
+                <input type="hidden" id="f-kat" value="" />
+                <input type="hidden" id="f-kat-code" value="" />
               </div>
               <div class="form-group">
-                <label for="f-qty">Qty *</label>
-                <input type="number" id="f-qty" min="1" max="500" value="1" required />
+                <label for="f-biro-select">Unit pemilik (Biro) *</label>
+                <select id="f-biro-select" required>
+                  <option value="">Pilih unit pemilik</option>
+                </select>
+                <input type="hidden" id="f-biro" value="" />
+                <input type="hidden" id="f-biro-code" value="" />
               </div>
             </div>
 
             <div class="form-row-2col">
               <div class="form-group">
                 <label for="f-tgl">Tanggal pembelian *</label>
-                <input type="date" id="f-tgl" value="2026-02-15" required />
+                <input type="date" id="f-tgl" required />
               </div>
               <div class="form-group">
-                <label for="f-id-barang">Kode jenis barang *</label>
-                <input type="text" id="f-id-barang" placeholder="PRYT" required />
+                <label for="f-qty">Jumlah unit (Qty) *</label>
+                <input type="number" id="f-qty" min="1" max="500" value="1" required />
               </div>
             </div>
 
             <div class="form-row-2col">
               <div class="form-group">
-                <label for="f-gedung">Lokasi *</label>
+                <label for="f-gedung">Gedung dan lantai *</label>
                 <select id="f-gedung" required></select>
               </div>
               <div class="form-group">
-                <label for="f-ruangan">Area penempatan *</label>
+                <label for="f-ruangan-select">Ruangan *</label>
                 <select id="f-ruangan-select" required></select>
                 <input type="hidden" id="f-ruangan" value="" />
-                <input type="hidden" id="f-area" value="" />
+              </div>
+            </div>
+            <div class="form-row-2col asset-code-pair">
+              <div class="form-group">
+                <label for="f-area">Area penempatan *</label>
+                <input type="text" id="f-area" placeholder="Co-work space" required />
+              </div>
+              <div class="form-group">
+                <label for="f-area-code">Kode area (LOC) *</label>
+                <input type="text" id="f-area-code" placeholder="CWSP" maxlength="12" pattern="[A-Za-z0-9]+" title="Gunakan huruf dan angka tanpa spasi atau titik." autocomplete="off" required />
               </div>
             </div>
 
@@ -628,6 +618,7 @@
                 <button type="button" class="status-chip" data-val="Rusak">Rusak</button>
                 <button type="button" class="status-chip" data-val="Hilang">Hilang</button>
               </div>
+              <small id="asset-unit-status-note" class="hidden" style="color:var(--text-muted); margin-top:6px;"></small>
               <input type="hidden" id="f-status" value="Baik" />
             </div>
 
@@ -647,20 +638,20 @@
                 </div>
               </div>
               <div class="photo-capture-actions">
-                <button type="button" class="btn btn-secondary" id="btn-photo-camera">Ambil foto</button>
+                <button type="button" class="btn btn-secondary" id="btn-photo-camera">Buka kamera</button>
                 <button type="button" class="btn btn-secondary" id="btn-photo-library">Pilih dari galeri</button>
               </div>
               <input type="file" id="asset-photo-file" class="hidden" accept="image/*" />
               <p id="asset-photo-status" class="photo-action-status" role="status" aria-live="polite"></p>
               <input type="hidden" id="f-foto-url" value="" />
-              <input type="hidden" id="f-kode" value="INV.SRPS.61.213.0226.PRYT.MFHL.0003" />
+              <input type="hidden" id="f-id-barang" value="" />
+              <input type="hidden" id="f-kode" value="" />
             </div>
 
             <div class="auto-identity-card">
               <div class="auto-id-kicker">IDENTITAS OTOMATIS</div>
-              <div class="auto-id-code" id="preview-auto-id">PRYT.MFHL.03</div>
-              <div class="auto-id-fullcode" id="preview-auto-fullcode">INV.SRPS.61.213.0226.PRYT.MFHL.0003</div>
-              <p class="auto-id-note">Nomor urut mengikuti data terakhir.</p>
+              <div class="auto-id-code" id="preview-auto-id">KBR.LOC.01</div>
+              <div class="auto-id-fullcode" id="preview-auto-fullcode">INV.SRPS.KAT.BIRO.MMYY.KBR.LOC.0001</div>
             </div>
 
             <div class="info-save-notice">
@@ -670,6 +661,19 @@
 
             <button type="submit" class="btn btn-primary btn-submit-asset">Simpan aset</button>
           </form>
+        </div>
+        <div id="asset-photo-camera-dialog" class="asset-photo-camera-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="asset-photo-camera-title" aria-hidden="true">
+          <div class="asset-photo-camera-panel">
+            <div class="asset-photo-camera-header">
+              <strong id="asset-photo-camera-title">Ambil foto aset</strong>
+              <button type="button" class="btn-text-action" id="btn-photo-camera-close">Tutup</button>
+            </div>
+            <video id="asset-photo-camera-video" autoplay playsinline muted></video>
+            <div class="photo-capture-actions">
+              <button type="button" class="btn btn-primary" id="btn-photo-camera-capture">Ambil foto</button>
+              <button type="button" class="btn btn-secondary" id="btn-photo-camera-cancel">Batal</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -702,10 +706,7 @@
           <div class="form-group">
             <label for="label-size-select">Kertas</label>
             <select id="label-size-select" onchange="App.updateLabelSize()">
-              <option value="A4" selected>A4 · Label 100mm x 25mm</option>
-              <option value="50mm x 12.5mm">50mm x 12,5mm</option>
-              <option value="70mm x 17.5mm">70mm x 17,5mm</option>
-              <option value="100mm x 25mm">100mm x 25mm</option>
+              <option value="A4" selected>A4 · Label 80mm x 16,7mm</option>
             </select>
           </div>
           <div class="form-group">
@@ -723,14 +724,15 @@
         </div>
 
         <div class="no-print" style="margin-top: 16px;">
-          <button class="btn btn-primary btn-submit-asset" onclick="window.print()">Unduh/Cetak label</button>
+          <button class="btn btn-primary btn-submit-asset" onclick="App.printLabels()">Buat PDF A4</button>
+          <p class="label-pdf-help">Ukuran label 8 × 1,67 cm, jarak 0,5 cm. Pada menu cetak, pilih “Simpan sebagai PDF”.</p>
         </div>
       </section>
     </main>
 
     <!-- BOTTOM NAVIGATION BAR (5 Menu Utama) -->
     <nav class="bottom-nav no-print">
-      <button class="nav-btn active" data-tab="tab-dashboard">
+      <button type="button" class="nav-btn active" data-tab="tab-dashboard">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
           <polyline points="9 22 9 12 15 12 15 22"/>
@@ -738,13 +740,13 @@
         <span>Beranda</span>
       </button>
 
-      <button class="nav-btn" id="nav-secondary" data-user-tab="tab-search" data-admin-tab="tab-inventory">
+      <button type="button" class="nav-btn" id="nav-secondary" data-user-tab="tab-search" data-admin-tab="tab-inventory">
         <svg class="icon-nav-user" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4.2 4.2"/></svg>
         <svg class="icon-nav-admin hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.5 7.8 7.5 4.4 7.5-4.4M12 12.2V21"/></svg>
         <span id="nav-secondary-label">Cari</span>
       </button>
 
-      <button class="nav-btn nav-scan-highlight" data-tab="tab-scan">
+      <button type="button" class="nav-btn nav-scan-highlight" data-tab="tab-scan">
         <div class="scan-circle">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m12-4v3a1 1 0 0 1-1 1h-3M8 8h8v8H8z"/>
@@ -754,14 +756,15 @@
         <span>Scan</span>
       </button>
 
-      <button class="nav-btn" data-tab="tab-reports">
+      <button type="button" class="nav-btn" data-tab="tab-reports">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         </svg>
         <span>Laporan</span>
+        <span id="nav-report-unread" class="nav-unread-badge hidden" aria-label="Pesan laporan belum dibaca"></span>
       </button>
 
-      <button class="nav-btn" data-tab="tab-profile">
+      <button type="button" class="nav-btn" data-tab="tab-profile">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
           <circle cx="12" cy="7" r="4"/>
@@ -771,17 +774,25 @@
     </nav>
   </div>
 
+  <div id="label-print-sheet" class="label-print-sheet" aria-hidden="true"></div>
+
   <script>
-    if (window.location.protocol === "file:") {
+    if (
+      window.location.protocol === "file:" ||
+      window.location.protocol === "content:" ||
+      ((window.location.protocol === "https:" || window.location.protocol === "http:") &&
+        window.location.hostname === "localhost" &&
+        !window.location.port)
+    ) {
       document.write('<script src="cordova.js"><\/script>');
     }
   </script>
   <script src="js/firebase-sdk.js"></script>
   <script src="js/firebase-config.js"></script>
   <script src="js/auth-service.js"></script>
-  <script src="js/scan-service.js"></script>
-  <script src="js/zxing-scanner.js"></script>
+  <script src="js/scan-service.js?v=20261125"></script>
+  <script src="js/zxing-scanner.js?v=20261203"></script>
   <script src="js/sync-service.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=20261203-label-pdf"></script>
 </body>
 </html>

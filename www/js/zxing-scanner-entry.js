@@ -4,7 +4,8 @@ import { Code39Reader } from "@zxing/library";
 const recoverableDecodeErrors = new Set([
   "NotFoundException",
   "ChecksumException",
-  "FormatException"
+  "FormatException",
+  "ReaderException"
 ]);
 
 window.Code39Scanner = {
@@ -13,23 +14,49 @@ window.Code39Scanner = {
       delayBetweenScanAttempts: 80,
       delayBetweenScanSuccess: 500
     });
-    return reader.decodeFromStream(video.srcObject, video, (result, error) => {
-      if (result) {
-        onResult(result.getText());
-      } else if (error && !recoverableDecodeErrors.has(error.getKind?.())) {
-        onError(error);
+    let stopped = false;
+    let reportedDecodeError = false;
+    let timeoutId = null;
+    const controls = {
+      stop() {
+        stopped = true;
+        clearTimeout(timeoutId);
       }
-    });
+    };
+    const scanFrame = () => {
+      if (stopped) return;
+      let delay = 80;
+      if (video.readyState >= 2) {
+        try {
+          const result = reader.decode(video);
+          reportedDecodeError = false;
+          delay = 500;
+          onResult(result.getText());
+        } catch (error) {
+          if (!recoverableDecodeErrors.has(error.getKind?.())) {
+            if (!reportedDecodeError) onError(error);
+            reportedDecodeError = true;
+            delay = 500;
+          }
+        }
+      }
+      if (!stopped) timeoutId = setTimeout(scanFrame, delay);
+    };
+    scanFrame();
+    return controls;
   },
 
   async decodeImage(dataUrl) {
+    const src = String(dataUrl || "").startsWith("data:") || /^(https?|file|content):/i.test(String(dataUrl || ""))
+      ? String(dataUrl)
+      : `data:image/jpeg;base64,${dataUrl}`;
     const image = new Image();
     await new Promise((resolve, reject) => {
       image.onload = resolve;
       image.onerror = () => reject(new Error("Foto tidak dapat dibaca."));
-      image.src = dataUrl;
+      image.src = src;
     });
-    const reader = new BrowserCodeReader(new Code39Reader());
+    const reader = new BrowserCodeReader(new Code39Reader(), new Map());
     const result = await reader.decodeFromImageElement(image);
     return result.getText();
   }

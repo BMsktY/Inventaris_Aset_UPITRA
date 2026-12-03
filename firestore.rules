@@ -7,6 +7,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
     }
 
@@ -44,7 +45,7 @@ service cloud.firestore {
         && message.senderUid == request.auth.uid
         && message.senderRole == (adminSender ? "admin" : "user")
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "messages", "adminUnreadCount", "userUnreadCount", "feedback", "feedbackAt"
+          "messages", "adminUnreadCount", "userUnreadCount", "feedback", "feedbackAt", "status"
         ])
         && request.resource.data.adminUnreadCount is int
         && request.resource.data.userUnreadCount is int
@@ -53,8 +54,12 @@ service cloud.firestore {
             && request.resource.data.userUnreadCount == resource.data.get("userUnreadCount", 0) + 1
             && request.resource.data.feedback == message.text
             && request.resource.data.feedbackAt == message.sentAt
+            && request.resource.data.get("status", resource.data.get("status", "new")) in [
+              "new", "on_process", "pending", "cancelled", "done"
+            ]
           : request.resource.data.adminUnreadCount == resource.data.get("adminUnreadCount", 0) + 1
             && request.resource.data.userUnreadCount == 0
+            && request.resource.data.status == "new"
             && request.resource.data.get("feedback", "") == resource.data.get("feedback", "")
             && request.resource.data.get("feedbackAt", "") == resource.data.get("feedbackAt", ""));
     }
@@ -62,7 +67,30 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
-      allow create, update, delete: if false;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll(["uid", "name", "email", "unit", "role"])
+        && request.resource.data.keys().hasOnly([
+          "uid", "name", "email", "unit", "role", "createdAt", "updatedAt"
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.email is string
+        && request.resource.data.unit is string
+        && request.resource.data.role in ["admin", "user"];
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasAll(["uid", "name", "email", "unit", "role"])
+        && request.resource.data.keys().hasOnly([
+          "uid", "name", "email", "unit", "role", "createdAt", "updatedAt"
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.email is string
+        && request.resource.data.unit is string
+        && request.resource.data.role in ["admin", "user"]
+        && (request.auth.uid != uid || request.resource.data.role == "admin");
+      allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
     match /assets/{assetId} {
@@ -72,7 +100,7 @@ service cloud.firestore {
 
     match /rooms/{roomId} {
       allow read: if signedIn();
-      allow create, update: if isAdmin()
+      allow create: if isAdmin()
         && request.resource.data.keys().hasOnly([
           "name", "gedung", "lantai", "kode", "createdAt", "createdByUid"
         ])
@@ -83,6 +111,17 @@ service cloud.firestore {
         && request.resource.data.kode is string
         && request.resource.data.createdAt is string
         && request.resource.data.createdByUid == request.auth.uid;
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          "name", "gedung", "lantai", "kode", "createdAt", "createdByUid"
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.gedung is string
+        && request.resource.data.lantai is string
+        && request.resource.data.kode is string
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdByUid == resource.data.createdByUid;
       allow delete: if isAdmin();
     }
 
@@ -121,7 +160,7 @@ service cloud.firestore {
           "senderUid", "senderName", "senderEmail", "targetRole", "room",
           "assetId", "assetItemId", "assetCode", "assetName", "assetLocation",
           "assetArea", "assetPhoto", "message", "messages", "adminUnreadCount",
-          "userUnreadCount", "feedback", "feedbackAt", "createdAt"
+          "userUnreadCount", "feedback", "feedbackAt", "createdAt", "status"
         ])
         && request.resource.data.senderUid is string
         && request.resource.data.room is string
@@ -129,8 +168,9 @@ service cloud.firestore {
         && request.resource.data.feedback is string
         && request.resource.data.createdAt is string
         && request.resource.data.assetId is string
-        && request.resource.data.assetId.size() > 0
-        && existsAfter(/databases/$(database)/documents/assets/$(request.resource.data.assetId))
+        && (isAdmin() || request.resource.data.assetId.size() > 0)
+        && (request.resource.data.assetId == ""
+          || existsAfter(/databases/$(database)/documents/assets/$(request.resource.data.assetId)))
         && request.resource.data.messages is list
         && request.resource.data.messages.size() > 0
         && request.resource.data.messages.size() <= 100
@@ -140,6 +180,7 @@ service cloud.firestore {
         && request.resource.data.messages[0].senderRole == "user"
         && request.resource.data.adminUnreadCount is int
         && request.resource.data.userUnreadCount is int
+        && request.resource.data.status == "new"
         && (isAdmin()
           || (request.resource.data.adminUnreadCount == (request.resource.data.feedback == "" ? 1 : 0)
             && request.resource.data.userUnreadCount == (request.resource.data.feedback == "" ? 0 : 1)))

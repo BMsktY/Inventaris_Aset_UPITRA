@@ -12,6 +12,21 @@ const SyncService = {
     return FirebaseService.ready;
   },
 
+  normalizeReportStatus(status) {
+    const legacyStatuses = { masuk: "new", diproses: "on_process", selesai: "done" };
+    if (legacyStatuses[status]) return legacyStatuses[status];
+    return ["new", "on_process", "pending", "cancelled", "done"].includes(status)
+      ? status
+      : "new";
+  },
+
+  isPermissionDenied(error) {
+    return error && (
+      error.code === "permission-denied"
+      || error.code === "firestore/permission-denied"
+    );
+  },
+
   async loadInitialData() {
     if (!this.firebaseEnabled) {
       return {
@@ -96,6 +111,20 @@ const SyncService = {
     if (this.firebaseEnabled) {
       const { id, scanHistory, lastScannedAt, lastScannedBy, ...data } = asset;
       await FirebaseService.db.collection(this.collections.assets).doc(id).set(data, { merge: true });
+    }
+    localStorage.setItem("sarpras_assets", JSON.stringify(App.assets));
+  },
+
+  async saveAssetsBatch(assets) {
+    if (this.firebaseEnabled && assets.length) {
+      for (let offset = 0; offset < assets.length; offset += 450) {
+        const batch = FirebaseService.db.batch();
+        assets.slice(offset, offset + 450).forEach((asset) => {
+          const { id, scanHistory, lastScannedAt, lastScannedBy, ...data } = asset;
+          batch.set(FirebaseService.db.collection(this.collections.assets).doc(id), data, { merge: true });
+        });
+        await batch.commit();
+      }
     }
     localStorage.setItem("sarpras_assets", JSON.stringify(App.assets));
   },
@@ -202,9 +231,10 @@ const SyncService = {
         : "Firebase Storage belum siap.");
     }
 
-    const response = await fetch(dataUrl);
-    if (!response.ok) throw new Error("Foto aset tidak dapat dibaca untuk diunggah.");
-    const imageBlob = await response.blob();
+    const dataUrlMatch = String(dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
+    if (!dataUrlMatch) throw new Error("Format foto aset tidak valid.");
+    const imageBytes = Uint8Array.from(atob(dataUrlMatch[2]), (character) => character.charCodeAt(0));
+    const imageBlob = new Blob([imageBytes], { type: dataUrlMatch[1] });
     const photoRef = FirebaseService.storage.ref(`asset-photos/${encodeURIComponent(assetId)}/photo.jpg`);
     const uploadedPhoto = await photoRef.put(imageBlob, { contentType: "image/jpeg" });
     return uploadedPhoto.ref.getDownloadURL();
@@ -213,7 +243,16 @@ const SyncService = {
   async saveReport(report) {
     if (this.firebaseEnabled) {
       const { id, ...data } = report;
-      await FirebaseService.db.collection(this.collections.reports).doc(id).set(data);
+      const reportRef = FirebaseService.db.collection(this.collections.reports).doc(id);
+      try {
+        await reportRef.set(data);
+      } catch (error) {
+        if (!this.isPermissionDenied(error) || !Object.prototype.hasOwnProperty.call(data, "status")) {
+          throw error;
+        }
+        const { status, ...legacyData } = data;
+        await reportRef.set(legacyData);
+      }
       localStorage.setItem("sarpras_reports", JSON.stringify(App.reports));
       return;
     }
@@ -223,37 +262,64 @@ const SyncService = {
     localStorage.setItem("sarpras_reports", JSON.stringify([...reportsById.values()]));
   },
 
-  async appendReportMessage(reportId, message) {
+  async appendReportMessage(reportId, message, statusOverride = null) {
     const report = App.reports.find((item) => item.id === reportId);
     if (!report) throw new Error("Laporan tidak ditemukan.");
     const isAdmin = message.senderRole === "admin";
+    if (statusOverride && !isAdmin) {
+      throw new Error("Hanya Admin yang dapat mengubah status laporan.");
+    }
     if (this.firebaseEnabled) {
       const reportRef = FirebaseService.db.collection(this.collections.reports).doc(reportId);
-      return FirebaseService.db.runTransaction(async (transaction) => {
-        const snapshot = await transaction.get(reportRef);
-        if (!snapshot.exists) throw new Error("Laporan tidak ditemukan di Firebase.");
-        const current = snapshot.data();
-        const adminUnreadCount = Number(current.adminUnreadCount) || 0;
-        const userUnreadCount = Number(current.userUnreadCount) || 0;
-        const updates = {
-          messages: firebase.firestore.FieldValue.arrayUnion(message),
-          adminUnreadCount: isAdmin ? 0 : adminUnreadCount + 1,
-          userUnreadCount: isAdmin ? userUnreadCount + 1 : 0
-        };
-        if (isAdmin) {
-          updates.feedback = message.text;
-          updates.feedbackAt = message.sentAt;
-        }
-        transaction.update(reportRef, updates);
-        return {
-          adminUnreadCount: updates.adminUnreadCount,
-          userUnreadCount: updates.userUnreadCount
-        };
-      });
+      const appendMessage = (includeStatus) => FirebaseService.db.runTransaction(async (transaction) => {
+          const snapshot = await transaction.get(reportRef);
+          if (!snapshot.exists) throw new Error("Laporan tidak ditemukan di Firebase.");
+          const current = snapshot.data();
+          const adminUnreadCount = Number(current.adminUnreadCount) || 0;
+          const userUnreadCount = Number(current.userUnreadCount) || 0;
+          const currentStatus = this.normalizeReportStatus(current.status);
+          const status = isAdmin
+            ? statusOverride || currentStatus
+            : "new";
+          if (!["new", "on_process", "pending", "cancelled", "done"].includes(status)) {
+            throw new Error("Status laporan tidak valid.");
+          }
+          const updates = {
+            messages: firebase.firestore.FieldValue.arrayUnion(message),
+            adminUnreadCount: isAdmin ? 0 : adminUnreadCount + 1,
+            userUnreadCount: isAdmin ? userUnreadCount + 1 : 0
+          };
+          if (includeStatus) updates.status = status;
+          if (isAdmin) {
+            updates.feedback = message.text;
+            updates.feedbackAt = message.sentAt;
+          }
+          transaction.update(reportRef, updates);
+          return {
+            adminUnreadCount: updates.adminUnreadCount,
+            userUnreadCount: updates.userUnreadCount,
+            status: includeStatus ? status : currentStatus,
+            statusFieldFallback: !includeStatus
+          };
+        });
+
+      try {
+        return await appendMessage(true);
+      } catch (error) {
+        if (!this.isPermissionDenied(error)) throw error;
+        return appendMessage(false);
+      }
+    }
+    const status = isAdmin
+      ? statusOverride || this.normalizeReportStatus(report.status)
+      : "new";
+    if (!["new", "on_process", "pending", "cancelled", "done"].includes(status)) {
+      throw new Error("Status laporan tidak valid.");
     }
     return {
       adminUnreadCount: isAdmin ? 0 : (Number(report.adminUnreadCount) || 0) + 1,
-      userUnreadCount: isAdmin ? (Number(report.userUnreadCount) || 0) + 1 : 0
+      userUnreadCount: isAdmin ? (Number(report.userUnreadCount) || 0) + 1 : 0,
+      status
     };
   },
 
@@ -261,12 +327,13 @@ const SyncService = {
     const field = role === "admin" ? "adminUnreadCount" : "userUnreadCount";
     if (this.firebaseEnabled) {
       const reportRef = FirebaseService.db.collection(this.collections.reports).doc(reportId);
-      await FirebaseService.db.runTransaction(async (transaction) => {
+      return FirebaseService.db.runTransaction(async (transaction) => {
         const snapshot = await transaction.get(reportRef);
         if (!snapshot.exists) throw new Error("Laporan tidak ditemukan di Firebase.");
         transaction.update(reportRef, { [field]: 0 });
       });
     }
+    return undefined;
   },
 
   async recordScan(assetId, scanEntry) {
@@ -319,7 +386,7 @@ const SyncService = {
             "senderUid", "senderName", "senderEmail", "targetRole", "room",
             "assetId", "assetItemId", "assetCode", "assetName", "assetLocation",
             "assetArea", "assetPhoto", "message", "messages", "adminUnreadCount",
-            "userUnreadCount", "feedback", "feedbackAt", "createdAt"
+            "userUnreadCount", "feedback", "feedbackAt", "createdAt", "status"
           ].includes(key)));
           const createdAt = typeof migratedFields.createdAt === "string"
             ? migratedFields.createdAt
@@ -346,6 +413,9 @@ const SyncService = {
             userUnreadCount: Number.isInteger(migratedFields.userUnreadCount)
               ? migratedFields.userUnreadCount
               : feedback ? 1 : 0,
+            status: this.normalizeReportStatus(
+              migratedFields.status || (feedback ? "on_process" : "new")
+            ),
             createdAt
           };
         }

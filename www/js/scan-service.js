@@ -7,6 +7,13 @@ const ScanService = {
     return `*${this.normalizeScannedValue(value)}*`;
   },
 
+  getAssetStartNumber(asset) {
+    const longCodeNumber = String(asset.kode || "").match(/\.(\d{4,})$/);
+    if (longCodeNumber && Number(longCodeNumber[1]) > 0) return Number(longCodeNumber[1]);
+    const shortCodeNumber = String(asset.id_barang || "").match(/\.(\d+)$/);
+    return shortCodeNumber && Number(shortCodeNumber[1]) > 0 ? Number(shortCodeNumber[1]) : 1;
+  },
+
   processScan(rawInput, assetsList, currentUser) {
     const cleaned = this.normalizeScannedValue(rawInput);
     if (!cleaned) return { found: false, message: "Kode barcode kosong atau tidak valid." };
@@ -22,21 +29,25 @@ const ScanService = {
         const unitMatch = cleaned.match(/^(.*)\.(\d+)$/);
         if (!baseId || !unitMatch || unitMatch[1].toLowerCase() !== baseId.toLowerCase()) return false;
         const unitNumber = Number(unitMatch[2]);
-        if (unitNumber < 1 || unitNumber > (Number(item.qty) || 1)) return false;
+        const firstUnitNumber = this.getAssetStartNumber(item);
+        const lastUnitNumber = firstUnitNumber + Math.max(Number(item.qty) || 1, 1) - 1;
+        if (unitNumber < firstUnitNumber || unitNumber > lastUnitNumber) return false;
         matchedUnitId = cleaned;
         return true;
       });
     }
 
     if (!matched) {
-      const codeMatch = cleaned.match(/^(.*)\.(\d{4})$/);
+      const codeMatch = cleaned.match(/^(.*)\.(\d{4,})$/);
       if (codeMatch) {
         matched = assetsList.find((item) => {
-          const baseCode = String(item.kode || "").replace(/\.\d{4}$/, "");
+          const baseCode = String(item.kode || "").replace(/\.\d{4,}$/, "");
           const unitNumber = Number(codeMatch[2]);
           const quantity = Number(item.qty) || 1;
+          const firstUnitNumber = this.getAssetStartNumber(item);
+          const lastUnitNumber = firstUnitNumber + Math.max(quantity, 1) - 1;
           if (!baseCode || baseCode.toLowerCase() !== codeMatch[1].toLowerCase()
-            || unitNumber < 1 || unitNumber > quantity) return false;
+            || unitNumber < firstUnitNumber || unitNumber > lastUnitNumber) return false;
           const baseId = String(item.id_barang || "");
           matchedUnitId = quantity > 1
             ? `${baseId.replace(/\.\d+$/, "")}.${String(unitNumber).padStart(2, "0")}`

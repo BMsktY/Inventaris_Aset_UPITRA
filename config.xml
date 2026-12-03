@@ -1,22 +1,65 @@
-<?xml version='1.0' encoding='utf-8'?>
-<widget id="id.ac.upitra.sarpras.inventaris" version="1.0.0" xmlns="http://www.w3.org/ns/widgets" xmlns:android="http://schemas.android.com/apk/res/android" xmlns:cdv="http://cordova.apache.org/ns/1.0">
-    <name>Sistem Inventaris Sarpras</name>
+<?xml version="1.0" encoding="utf-8"?>
+<widget id="id.ac.upitra.sarpras.inventaris" version="1.0.0"
+    xmlns="http://www.w3.org/ns/widgets"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:cdv="http://cordova.apache.org/ns/1.0">
+
+    <!-- Informasi Aplikasi -->
+    <name>SIANG MAS</name>
     <description>Aplikasi Manajemen Inventaris Aset Kampus Universitas Pignatelli Triputra</description>
     <author email="sarpras@upitra.ac.id" href="https://upitra.ac.id">Biro Sarana dan Prasarana UPITRA</author>
     <content src="index.html" />
+
+    <!-- Akses Jaringan & Intent -->
     <access origin="*" />
-    <access origin="https://*.googleapis.com" />
-    <access origin="https://*.cloudfunctions.net" />
     <allow-intent href="http://*/*" />
     <allow-intent href="https://*/*" />
+
+    <!-- Konfigurasi Umum & Tampilan -->
     <preference name="AndroidXEnabled" value="true" />
     <preference name="AndroidPersistentFileLocation" value="Compatibility" />
+    <preference name="BackgroundColor" value="#FFFFFF" />
+    <preference name="StatusBarBackgroundColor" value="#FFFFFF" />
+
+    <!-- Nonaktifkan Logo Cordova pada Splash Screen agar Langsung Masuk ke Aplikasi -->
+    <preference name="AutoHideSplashScreen" value="true" />
+    <preference name="SplashScreenDelay" value="0" />
+    <preference name="FadeSplashScreen" value="false" />
+    <preference name="FadeSplashScreenDuration" value="0" />
+    <preference name="AndroidWindowSplashScreenBackground" value="#FFFFFF" />
+    <preference name="AndroidWindowSplashScreenAnimatedIcon" value="res/android/ic_splash_empty.xml" />
+    <preference name="AndroidWindowSplashScreenAnimationDuration" value="0" />
+
+    <!-- Konfigurasi Platform Android -->
     <platform name="android">
-        <uses-permission android:name="android.permission.CAMERA" />
-        <uses-permission android:name="android.permission.INTERNET" />
-        <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+        <!-- Ikon Aplikasi Adaptif & Legacy -->
+        <icon density="mdpi"
+            src="res/android/icon-mdpi.png"
+            background="res/android/ic_launcher_background.xml"
+            foreground="res/android/ic_launcher_foreground-mdpi.png" />
+        <icon density="hdpi"
+            src="res/android/icon-hdpi.png"
+            background="res/android/ic_launcher_background.xml"
+            foreground="res/android/ic_launcher_foreground-hdpi.png" />
+        <icon density="xhdpi"
+            src="res/android/icon-xhdpi.png"
+            background="res/android/ic_launcher_background.xml"
+            foreground="res/android/ic_launcher_foreground-xhdpi.png" />
+        <icon density="xxhdpi"
+            src="res/android/icon-xxhdpi.png"
+            background="res/android/ic_launcher_background.xml"
+            foreground="res/android/ic_launcher_foreground-xxhdpi.png" />
+        <icon density="xxxhdpi"
+            src="res/android/icon-xxxhdpi.png"
+            background="res/android/ic_launcher_background.xml"
+            foreground="res/android/ic_launcher_foreground-xxxhdpi.png" />
+
+        <!-- Izin & Fitur Perangkat pada AndroidManifest.xml -->
         <config-file parent="/*" target="app/src/main/AndroidManifest.xml">
+            <uses-permission android:name="android.permission.CAMERA" />
+            <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
             <uses-feature android:name="android.hardware.camera" android:required="false" />
+            <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
         </config-file>
     </platform>
 </widget>
