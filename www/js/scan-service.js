@@ -4,7 +4,12 @@ const ScanService = {
   },
 
   formatCode39(value) {
-    return `*${this.normalizeScannedValue(value)}*`;
+    return `*${this.normalizeScannedValue(value).toUpperCase()}*`;
+  },
+
+  formatUnitId(baseId, unitNumber) {
+    const prefix = String(baseId || "").replace(/\.\d+$/, "");
+    return `${prefix}.${String(unitNumber).padStart(2, "0")}`;
   },
 
   getAssetStartNumber(asset) {
@@ -22,6 +27,9 @@ const ScanService = {
     let matched = assetsList.find((item) =>
       String(item.id_barang || "").toLowerCase() === cleaned.toLowerCase()
     );
+    if (matched && (Number(matched.qty) || 1) > 1) {
+      matchedUnitId = matched.id_barang;
+    }
 
     if (!matched) {
       matched = assetsList.find((item) => {
@@ -32,7 +40,7 @@ const ScanService = {
         const firstUnitNumber = this.getAssetStartNumber(item);
         const lastUnitNumber = firstUnitNumber + Math.max(Number(item.qty) || 1, 1) - 1;
         if (unitNumber < firstUnitNumber || unitNumber > lastUnitNumber) return false;
-        matchedUnitId = cleaned;
+        matchedUnitId = this.formatUnitId(item.id_barang, unitNumber);
         return true;
       });
     }
@@ -50,7 +58,7 @@ const ScanService = {
             || unitNumber < firstUnitNumber || unitNumber > lastUnitNumber) return false;
           const baseId = String(item.id_barang || "");
           matchedUnitId = quantity > 1
-            ? `${baseId.replace(/\.\d+$/, "")}.${String(unitNumber).padStart(2, "0")}`
+            ? this.formatUnitId(baseId, unitNumber)
             : baseId;
           return true;
         });

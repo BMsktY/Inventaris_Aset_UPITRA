@@ -1225,17 +1225,20 @@ const App = {
   },
 
   async toggleCameraScanner() {
-    if (this.cameraStream || this.cameraReaderControls) {
+    if (this.cameraStream || this.cameraReaderControls || this.cameraFrame) {
       this.stopCameraScanner();
       return;
     }
     this.lastCameraScanValue = null;
     const status = document.getElementById("scan-camera-status");
+    const resultBox = document.getElementById("scan-result-box");
     const video = document.getElementById("scan-camera-video");
     const placeholder = document.getElementById("scan-idle-placeholder");
     const viewport = document.getElementById("scan-viewport");
     const indicator = document.getElementById("scan-camera-indicator");
     const flashButton = document.getElementById("btn-flash-toggle");
+
+    if (resultBox) resultBox.innerHTML = "";
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       if (this.scanBarcodeWithCordovaCamera(status)) return;
@@ -1268,24 +1271,35 @@ const App = {
         ? videoTrack.getCapabilities()
         : {};
       this.cameraTorchSupported = Boolean(capabilities && capabilities.torch);
-      const cameraEnhancements = [];
-      let hardwareZoomRequested = false;
-      if (capabilities.zoom && typeof capabilities.zoom.max === "number") {
-        const zoom = Math.min(capabilities.zoom.max, Math.max(capabilities.zoom.min || 1, 1.5));
-        cameraEnhancements.push({ zoom });
-        hardwareZoomRequested = true;
-      }
+
+      // Apply focus/exposure independently from zoom so autofocus is never blocked if zoom fails
+      const focusEnhancements = [];
       if (Array.isArray(capabilities.focusMode) && capabilities.focusMode.includes("continuous")) {
-        cameraEnhancements.push({ focusMode: "continuous" });
+        focusEnhancements.push({ focusMode: "continuous" });
       }
-      if (cameraEnhancements.length) {
+      if (Array.isArray(capabilities.exposureMode) && capabilities.exposureMode.includes("continuous")) {
+        focusEnhancements.push({ exposureMode: "continuous" });
+      }
+      if (focusEnhancements.length) {
         try {
-          await videoTrack.applyConstraints({ advanced: cameraEnhancements });
+          await videoTrack.applyConstraints({ advanced: focusEnhancements });
         } catch (error) {
-          hardwareZoomRequested = false;
-          console.warn("Kamera tidak dapat menerapkan zoom atau fokus otomatis.", error);
+          console.warn("Autofokus atau eksposur kontinu tidak dapat diterapkan.", error);
         }
       }
+
+      let hardwareZoomRequested = false;
+      if (capabilities.zoom && typeof capabilities.zoom.max === "number") {
+        const zoom = Math.min(capabilities.zoom.max, Math.max(capabilities.zoom.min || 1, 1.8));
+        try {
+          await videoTrack.applyConstraints({ advanced: [{ zoom }] });
+          hardwareZoomRequested = true;
+        } catch (error) {
+          hardwareZoomRequested = false;
+          console.warn("Zoom perangkat keras kamera tidak dapat diterapkan.", error);
+        }
+      }
+
       if (video) {
         video.srcObject = this.cameraStream;
         video.classList.toggle("scan-camera-digital-zoom", !hardwareZoomRequested);
@@ -1324,11 +1338,50 @@ const App = {
           const result = await this.processScanInput();
           if (!result.found) {
             if (status) status.textContent = "";
+            window.setTimeout(() => {
+              if (this.lastCameraScanValue === rawValue) {
+                this.lastCameraScanValue = null;
+              }
+            }, 2500);
           }
         } finally {
           this.scanProcessing = false;
         }
       };
+
+      if ("BarcodeDetector" in window) {
+        try {
+          const supportedFormats = await window.BarcodeDetector.getSupportedFormats();
+          if (supportedFormats.includes("code_39")) {
+            const nativeDetector = new window.BarcodeDetector({ formats: ["code_39"] });
+            let lastNativeCheck = 0;
+            const detectNativeFrame = async (timestamp) => {
+              if (!this.cameraStream || !video) return;
+              if (timestamp - lastNativeCheck >= 90 && video.readyState >= 2 && video.videoWidth > 0) {
+                lastNativeCheck = timestamp;
+                try {
+                  const results = await nativeDetector.detect(video);
+                  if (results.length && results[0].rawValue) {
+                    await completeScan(results[0].rawValue);
+                    return;
+                  }
+                } catch (nativeErr) {
+                  console.warn("BarcodeDetector native berhenti; beralih penuh ke Code39Scanner.", nativeErr);
+                  this.cameraFrame = null;
+                  return;
+                }
+              }
+              if (this.cameraStream) {
+                this.cameraFrame = requestAnimationFrame(detectNativeFrame);
+              }
+            };
+            this.cameraFrame = requestAnimationFrame(detectNativeFrame);
+          }
+        } catch (error) {
+          console.warn("BarcodeDetector Code 39 tidak tersedia; menggunakan Code39Scanner.", error);
+        }
+      }
+
       if (window.Code39Scanner) {
         if (status) status.textContent = "";
         this.cameraReaderControls = await window.Code39Scanner.start(
@@ -1346,7 +1399,7 @@ const App = {
             }
           }
         );
-      } else if (status) {
+      } else if (!this.cameraFrame && status) {
         status.textContent = "Pemindai belum termuat. Masukkan ID barang secara manual.";
       }
     } catch (err) {
@@ -1443,7 +1496,8 @@ const App = {
       } catch (error) {
         alert(`Aset ditemukan, tetapi riwayat scan gagal disimpan: ${error.message}`);
       }
-      this.openSearchAsset(res.asset.id, res.expectedOutputId);
+      const isGrouped = (Number(res.asset.qty) || 1) > 1;
+      this.openSearchAsset(res.asset.id, res.expectedOutputId, isGrouped);
       return res;
     }
     this.renderScanResult(res);
@@ -3094,7 +3148,7 @@ const App = {
           <div style="font-size:9px; color:var(--text-muted); margin-top:4px;">Pemindai: ${this.escapeHTML(this.currentUser ? this.currentUser.name : "")} · ${new Date().toLocaleString("id-ID")}</div>
         </div>
       </div>
-      <button type="button" class="btn btn-primary" style="width:100%; margin-top:10px; min-height:44px;" onclick="App.openSearchAsset('${res.asset.id}', '${this.escapeHTML(res.expectedOutputId)}')">Lihat detail aset</button>
+      <button type="button" class="btn btn-primary" style="width:100%; margin-top:10px; min-height:44px;" onclick="App.openSearchAsset('${res.asset.id}', '${this.escapeHTML(res.expectedOutputId)}', ${(Number(res.asset.qty) || 1) > 1})">Lihat detail aset</button>
     `;
   },
 
@@ -4188,8 +4242,9 @@ const App = {
     const code39Text = entry.barcodeCode
       ? this.escapeHTML(ScanService.formatCode39(entry.barcodeCode))
       : "";
+    const labelSize = document.getElementById("label-size-select")?.value || "A4";
     return `
-      <div class="official-barcode-label sticker-card" data-size="A4">
+      <div class="official-barcode-label sticker-card" data-size="${this.escapeHTML(labelSize)}">
         <div class="label-left-brand">
           <img src="img/Logo-upitra_Nama.png" alt="Logo Universitas Pignatelli Triputra" class="label-brand-logo" />
         </div>
@@ -4284,6 +4339,7 @@ if (window.cordova) {
       event.preventDefault();
       App.handleDeviceBack();
     }, false);
+    document.addEventListener("pause", () => App.stopCameraScanner(), false);
     document.addEventListener("resume", () => App.updateNotification(), false);
     App.updateNotification();
     console.info("[Cordova] Siap.", {
